@@ -1,0 +1,890 @@
+/* Nectar 3-Row Compact Media Player Styles */
+.mp-empty {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  gap: 7px;
+  height: 100%;
+  padding: 4px 6px;
+}
+
+.mp-empty-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--notch-text-dim);
+}
+
+.mp-empty-desc {
+  font-size: 10.5px;
+  color: var(--notch-muted);
+  max-width: 268px;
+  line-height: 1.38;
+}
+
+.mp-nectar-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+}
+
+.mp-nectar-top {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.mp-nectar-art-wrap {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  flex-shrink: 0;
+  border: none;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.mp-nectar-art-glow {
+  position: absolute;
+  inset: -2px;
+  border-radius: 12px;
+  opacity: 0.34;
+  filter: blur(10px) saturate(1.8);
+  pointer-events: none;
+}
+
+.mp-nectar-art {
+  position: relative;
+  z-index: 1;
+  width: 50px;
+  height: 50px;
+  border-radius: 10px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.36);
+  transition: transform 0.16s ease;
+}
+
+.mp-nectar-art-wrap:hover .mp-nectar-art {
+  transform: scale(1.04);
+}
+
+.mp-nectar-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mp-nectar-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mp-nectar-marquee {
+  width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.mp-nectar-marquee.overflowing {
+  -webkit-mask-image: linear-gradient(90deg, black 0%, black 86%, transparent 100%);
+  mask-image: linear-gradient(90deg, black 0%, black 86%, transparent 100%);
+}
+
+.mp-nectar-title-btn {
+  display: inline-block;
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--notch-text);
+  line-height: 1.2;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mp-nectar-title-btn.scrolling {
+  animation: nectarMarquee var(--marquee-dur, 10s) ease-in-out infinite alternate;
+}
+
+@keyframes nectarMarquee {
+  0%, 16% { transform: translateX(0); }
+  84%, 100% { transform: translateX(var(--marquee-dist, -40px)); }
+}
+
+.mp-nectar-subrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mp-nectar-artist {
+  font-size: 12px;
+  color: var(--notch-text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mp-nectar-src-chip {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--notch-card);
+  border: 1px solid var(--notch-border);
+  color: var(--notch-text-dim);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.mp-nectar-src-chip:hover {
+  background: var(--notch-hover);
+  color: var(--notch-text);
+}
+
+.mp-nectar-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.mp-nectar-chevron {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  color: var(--notch-text-dim);
+  transition: background 0.14s ease, color 0.14s ease, transform 0.14s ease;
+}
+
+.mp-nectar-chevron:hover {
+  background: var(--notch-hover);
+  color: var(--notch-text);
+  transform: translateX(1px);
+}
+
+/* Row 2: Thin Nectar dynamic accent seek bar */
+.mp-nectar-progress {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.mp-nectar-time {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--notch-text-dim);
+  font-variant-numeric: tabular-nums;
+  min-width: 32px;
+}
+
+.mp-nectar-time.right {
+  text-align: right;
+}
+
+.mp-nectar-track {
+  position: relative;
+  height: 3.5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--notch-text) 16%, transparent);
+  flex: 1;
+  display: flex;
+  align-items: center;
+  transition: height 0.14s ease;
+}
+
+.mp-nectar-track:hover,
+.mp-nectar-track.vol {
+  height: 6px;
+}
+
+.mp-nectar-track-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: var(--music-accent, var(--notch-accent));
+  pointer-events: none;
+  transition: width 0.12s linear;
+}
+
+/* Row 3: Speaker | Prev / Pause / Next | Headphones */
+.mp-nectar-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+}
+
+.mp-nectar-transport {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.mp-nectar-icon-btn {
+  width: 32px;
+  height: 30px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  color: var(--notch-text-dim);
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.mp-nectar-icon-btn:hover {
+  background: var(--notch-hover);
+  color: var(--notch-text);
+}
+
+.mp-nectar-icon-btn.active {
+  background: var(--notch-hover);
+  color: var(--music-accent, var(--notch-accent));
+}
+
+.mp-nectar-skip-btn {
+  width: 34px;
+  height: 30px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  color: var(--notch-text);
+  opacity: 0.92;
+  transition: opacity 0.14s ease, background 0.14s ease;
+}
+
+.mp-nectar-skip-btn:hover {
+  opacity: 1;
+  background: var(--notch-hover);
+}
+
+.mp-nectar-play-btn {
+  width: 36px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: var(--notch-text);
+  transition: background 0.14s ease;
+}
+
+.mp-nectar-play-btn:hover {
+  background: var(--notch-hover);
+}
+
+/* Inline Sub-Panels under Media Player */
+.mp-nectar-subpanel {
+  border-top: 1px solid var(--notch-border);
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.mp-inline-vol-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mp-sub-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Smooth Progress / Slider Tracks (Shared Control Center Style) */
+.nectar-track {
+  position: relative;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--notch-hover);
+  flex: 1;
+  display: flex;
+  align-items: center;
+  transition: height 0.12s ease;
+}
+
+.nectar-track:hover {
+  height: 7px;
+}
+
+.nectar-track-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: var(--notch-accent);
+  pointer-events: none;
+}
+
+.nectar-track-input {
+  position: absolute;
+  inset: -7px 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* Control Center (Nectar 2x2 Pill Tiles + Circle Row + Classic Sliders) */
+.cc-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  height: 100%;
+}
+
+.cc-tiles-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.cc-pill-tile {
+  height: 40px;
+  padding: 0 9px;
+  border-radius: 13px;
+  background: var(--notch-card);
+  border: 1px solid var(--notch-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.cc-pill-tile:hover {
+  background: var(--notch-hover);
+}
+
+.cc-pill-tile.on {
+  background: var(--notch-accent-soft);
+  border-color: var(--notch-accent);
+}
+
+.cc-pill-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+}
+
+.cc-pill-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--notch-hover);
+  color: var(--notch-text);
+  flex-shrink: 0;
+}
+
+.cc-pill-tile.on .cc-pill-icon {
+  background: var(--notch-accent);
+  color: #0b0c10;
+}
+
+.cc-pill-title {
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cc-pill-sub {
+  font-size: 9.5px;
+  color: var(--notch-text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cc-circle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.cc-circle-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--notch-card);
+  border: 1px solid var(--notch-border);
+  display: grid;
+  place-items: center;
+  color: var(--notch-text-dim);
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.cc-circle-btn:hover {
+  background: var(--notch-hover);
+  color: var(--notch-text);
+}
+
+.cc-circle-btn.on {
+  background: var(--notch-accent-soft);
+  border-color: var(--notch-accent);
+  color: var(--notch-accent);
+}
+
+.cc-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 2px 2px 0;
+}
+
+.cc-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.cc-slider-label {
+  width: 78px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--notch-text-dim);
+  flex-shrink: 0;
+  text-align: left;
+}
+
+.cc-slider-label.clickable:hover {
+  color: var(--notch-text);
+}
+
+.cc-pct {
+  width: 30px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--notch-text-dim);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sub-view (Windows Per-App Mixer / Audio Output Switcher) */
+.subview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--notch-border);
+}
+
+.mixer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  flex: 1;
+  padding-right: 2px;
+}
+
+.mixer-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: var(--notch-card);
+  border: 1px solid var(--notch-border);
+}
+
+.mixer-name-wrap {
+  width: 82px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.mixer-name {
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mixer-peak-bar {
+  height: 2px;
+  width: 100%;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  margin-top: 2px;
+  overflow: hidden;
+}
+
+.mixer-peak-fill {
+  height: 100%;
+  background: #22c55e;
+  border-radius: 999px;
+  transition: width 0.14s linear;
+}
+
+.device-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: var(--notch-card);
+  border: 1px solid var(--notch-border);
+  font-size: 11px;
+  text-align: left;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.device-row:hover {
+  background: var(--notch-hover);
+}
+
+.device-row.active {
+  background: var(--notch-accent-soft);
+  border-color: var(--notch-accent);
+  color: var(--notch-accent);
+  font-weight: 600;
+}
+
+/* Shared compact utility buttons/inputs */
+.mini-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: var(--notch-card);
+  border: 1px solid var(--notch-border);
+  color: var(--notch-text);
+  transition: background 0.14s ease, border-color 0.14s ease;
+  white-space: nowrap;
+}
+
+.mini-pill-btn:hover { background: var(--notch-hover); }
+.mini-pill-btn.active { background: var(--notch-accent-soft); border-color: var(--notch-accent); color: var(--notch-accent); }
+.mini-pill-btn.primary { background: var(--notch-accent); border-color: var(--notch-accent); color: #0b0c10; font-weight: 700; }
+
+.mini-input {
+  width: 100%;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid var(--notch-border);
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-size: 11.5px;
+  color: var(--notch-text);
+  outline: none;
+}
+
+.mini-input:focus { border-color: var(--notch-accent); }
+
+/* Compact Calendar & Timer */
+.cal-timer-grid {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 10px;
+  height: 100%;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.cal-head {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--notch-muted);
+  text-align: center;
+}
+
+.cal-day {
+  height: 22px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  display: grid;
+  place-items: center;
+  color: var(--notch-text-dim);
+}
+
+.cal-day.today {
+  background: var(--notch-accent);
+  color: #0b0c10;
+  font-weight: 800;
+}
+
+/* Compact Emoji Grid */
+.emoji-grid-compact {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 3px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.emoji-cell-compact {
+  height: 28px;
+  border-radius: 7px;
+  font-size: 17px;
+  display: grid;
+  place-items: center;
+}
+
+.emoji-cell-compact:hover {
+  background: var(--notch-hover);
+  transform: scale(1.14);
+}
+
+/* Dedicated Control Center Segmented Header & Notifications */
+.cc-seg-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--notch-card);
+  border: 1px solid var(--notch-border);
+  flex-shrink: 0;
+}
+
+.cc-seg-btn {
+  position: relative;
+  height: 24px;
+  border-radius: 7px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--notch-text-dim);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  z-index: 1;
+  transition: color 0.14s ease;
+}
+
+.cc-seg-btn:hover { color: var(--notch-text); }
+.cc-seg-btn.active { color: var(--notch-accent); font-weight: 700; }
+
+.cc-seg-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  background: var(--notch-accent-soft);
+  border: 1px solid color-mix(in srgb, var(--notch-accent) 32%, transparent);
+  z-index: -1;
+}
+
+.cc-badge-pill {
+  min-width: 14px;
+  height: 14px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #f43f5e;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  display: inline-grid;
+  place-items: center;
+  line-height: 1;
+}
+
+.cc-view-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+}
+
+.cc-circle-btn.has-badge {
+  position: relative;
+  color: var(--notch-text);
+}
+
+.cc-unread-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f43f5e;
+  box-shadow: 0 0 6px rgba(244, 63, 94, 0.7);
+}
+
+.cc-notif-preview {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px;
+  border-radius: 9px;
+  background: var(--notch-card);
+  border: 1px solid var(--notch-border);
+  font-size: 10.5px;
+  color: var(--notch-text-dim);
+  text-align: left;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.cc-notif-preview:hover {
+  background: var(--notch-hover);
+  border-color: var(--notch-accent);
+  color: var(--notch-text);
+}
+
+.cc-notif-preview-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.cc-notif-preview-text {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cc-notif-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.cc-dnd-banner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--notch-accent-soft);
+  color: var(--notch-accent);
+  font-size: 10px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.cc-notif-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-height: 0;
+  padding-right: 2px;
+}
+
+.cc-notif-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: var(--notch-card);
+  border: 1px solid var(--notch-border);
+  transition: background 0.14s ease;
+}
+
+.cc-notif-card.read {
+  opacity: 0.68;
+}
+
+.cc-notif-card:hover {
+  background: var(--notch-hover);
+}
+
+.cc-notif-card-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--notch-hover);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.cc-notif-card-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.cc-notif-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.cc-notif-app {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--notch-accent);
+}
+
+.cc-notif-time {
+  font-size: 9.5px;
+  color: var(--notch-muted);
+}
+
+.cc-notif-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--notch-text);
+  margin-top: 1px;
+}
+
+.cc-notif-desc {
+  font-size: 10px;
+  color: var(--notch-text-dim);
+  line-height: 1.32;
+  margin-top: 1px;
+}
+
+.cc-notif-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 11px;
+  color: var(--notch-muted);
+  padding: 20px;
+}

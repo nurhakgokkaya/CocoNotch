@@ -1,0 +1,144 @@
+:root {
+  --notch-bg: #0c0d11;
+  --notch-bg-rgba: rgba(12, 13, 17, 0.94);
+  --notch-surface: #14161c;
+  --notch-card: rgba(255, 255, 255, 0.055);
+  --notch-hover: rgba(255, 255, 255, 0.1);
+  --notch-text: #f5f6f8;
+  --notch-text-dim: rgba(245, 246, 248, 0.68);
+  --notch-muted: rgba(245, 246, 248, 0.44);
+  --notch-accent: #f59e0b;
+  --notch-accent-soft: rgba(245, 158, 11, 0.16);
+  --notch-border: rgba(255, 255, 255, 0.1);
+  --notch-rim: rgba(255, 255, 255, 0.18);
+  --notch-blur: 24px;
+  --notch-opacity: 0.94;
+  --notch-glow: 0.35;
+  --notch-radius: 22px;
+  --notch-font-scale: 1;
+  --font-sans: 'Plus Jakarta Sans', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', ui-monospace, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font-family: var(--font-sans);
+  color: var(--notch-text);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 1.5px solid var(--notch-accent);
+  outline-offset: 2px;
+}
+
+/* Custom slim scrollbars */
+.notch-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--notch-border) transparent;
+}
+
+.notch-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.notch-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.notch-scroll::-webkit-scrollbar-thumb {
+  background: var(--notch-border);
+  border-radius: 999px;
+}
+
+.notch-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--notch-muted);
+}
+
+/* Surface texture overlays */
+.texture-grain::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.045;
+  border-radius: inherit;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.8) 0.55px, transparent 0.55px);
+  background-size: 4px 4px;
+  z-index: 0;
+}
+
+.texture-brushed::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.04;
+  border-radius: inherit;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.6) 0px,
+    rgba(255, 255, 255, 0.6) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  z-index: 0;
+}
+
+.texture-frost::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.02) 38%,
+    rgba(255, 255, 255, 0) 60%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  z-index: 0;
+}
