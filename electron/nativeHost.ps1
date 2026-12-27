@@ -481,9 +481,9 @@ public static class NovaNative {
     } catch {}
   }
 
-  public static bool SetDdcBrightness(uint level) {
+  public static bool SetDdcBrightnessAt(uint level, int px, int py) {
     try {
-      IntPtr hMon = MonitorFromPoint(new POINT { X = 100, Y = 100 }, 2);
+      IntPtr hMon = MonitorFromPoint(new POINT { X = px, Y = py }, 2);
       uint count = 0;
       if (!GetNumberOfPhysicalMonitorsFromHMONITOR(hMon, ref count) || count == 0) return false;
       var arr = new PHYSICAL_MONITOR[count];
@@ -495,6 +495,10 @@ public static class NovaNative {
       DestroyPhysicalMonitors(count, arr);
       return ok;
     } catch { return false; }
+  }
+
+  public static bool SetDdcBrightness(uint level) {
+    return SetDdcBrightnessAt(level, 100, 100);
   }
 
   public static void SendMediaKey(byte vk) {
@@ -525,7 +529,7 @@ public static class NovaNative {
     public string title;
   }
 
-  public static OverlapInfo CheckForeground(int electronPid, int selfPid) {
+  public static OverlapInfo CheckForeground(int electronPid, int selfPid, int monLeft, int monTop, int monRight, int monBottom) {
     var info = new OverlapInfo { overlapTop = false, fullscreen = false, title = "" };
     try {
       IntPtr hwnd = GetForegroundWindow();
@@ -548,12 +552,20 @@ public static class NovaNative {
 
       RECT rect;
       GetWindowRect(hwnd, out rect);
-      int sw = GetSystemMetrics(0);
-      int sh = GetSystemMetrics(1);
-      int mid = sw / 2;
+      int ml = 0;
+      int mt = 0;
+      int mr = GetSystemMetrics(0);
+      int mb = GetSystemMetrics(1);
+      if (monRight > monLeft && monBottom > monTop) {
+        ml = monLeft;
+        mt = monTop;
+        mr = monRight;
+        mb = monBottom;
+      }
+      int mid = (ml + mr) / 2;
 
-      info.fullscreen = (rect.Left <= 0 && rect.Top <= 0 && rect.Right >= sw && rect.Bottom >= sh);
-      info.overlapTop = (rect.Top <= 42 && rect.Bottom > 8 && rect.Left < mid + 210 && rect.Right > mid - 210);
+      info.fullscreen = (rect.Left <= ml && rect.Top <= mt && rect.Right >= mr && rect.Bottom >= mb);
+      info.overlapTop = (rect.Top <= mt + 42 && rect.Bottom > mt + 8 && rect.Left < mid + 210 && rect.Right > mid - 210);
     } catch {}
     return info;
   }
@@ -855,6 +867,7 @@ $script:lastEmittedJson = ''
 $script:lastHeartbeat = [DateTime]::MinValue
 $script:lastAnyPlaying = $false
 $script:mainHwnd = 0L
+$script:notchBounds = @{ left = 0; top = 0; right = 0; bottom = 0 }
 $script:notifListener = $null
 
 try {
@@ -955,7 +968,8 @@ function Emit-State([bool]$force = $false) {
     }
   }
 
-  $fg = [NovaNative]::CheckForeground($ElectronPid, $script:selfPid)
+  $nb = $script:notchBounds
+  $fg = [NovaNative]::CheckForeground($ElectronPid, $script:selfPid, [int]$nb.left, [int]$nb.top, [int]$nb.right, [int]$nb.bottom)
   $vol = [NovaNative]::GetMasterVolume()
   $muted = [NovaNative]::GetMasterMute()
   $micMuted = [NovaNative]::GetMicMute()
@@ -1006,6 +1020,16 @@ function Handle-Command([string]$line) {
           }
         } catch {}
       }
+      'notch_bounds' {
+        try {
+          $script:notchBounds = @{
+            left = [int]$msg.left
+            top = [int]$msg.top
+            right = [int]$msg.right
+            bottom = [int]$msg.bottom
+          }
+        } catch {}
+      }
       'ui_active' {
         $script:uiActive = [bool]$msg.active
         if ($script:uiActive) { Emit-State $true }
@@ -1034,10 +1058,21 @@ function Handle-Command([string]$line) {
       'brightness' {
         $b = [int][Math]::Max(5, [Math]::Min(100, [double]$msg.value))
         $script:wmiBrightVal = $b
-        if ($script:wmiBright) {
-          $null = $script:wmiBright.WmiSetBrightness(1, $b)
+        $px = if ($msg.x -ne $null) { [int]$msg.x } else { 100 }
+        $py = if ($msg.y -ne $null) { [int]$msg.y } else { 100 }
+        $hasCoords = ($msg.x -ne $null -and $msg.y -ne $null)
+        $isInternal = ($msg.internal -ne $null -and [bool]$msg.internal)
+        if ($hasCoords -and -not $isInternal) {
+          $ok = [NovaNative]::SetDdcBrightnessAt([uint32]$b, $px, $py)
+          if (-not $ok -and $script:wmiBright) {
+            $null = $script:wmiBright.WmiSetBrightness(1, $b)
+          }
         } else {
-          $null = [NovaNative]::SetDdcBrightness([uint32]$b)
+          if ($script:wmiBright) {
+            $null = $script:wmiBright.WmiSetBrightness(1, $b)
+          } else {
+            $null = [NovaNative]::SetDdcBrightnessAt([uint32]$b, $px, $py)
+          }
         }
       }
       'media' {

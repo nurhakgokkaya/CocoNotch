@@ -1,10 +1,36 @@
 import type {
   AppSettings,
   ClipboardItem,
+  DisplayInfo,
   LiveSystemState,
   NotificationItem,
   PanelId,
 } from '../types/notch';
+
+export const PREVIEW_DISPLAYS: DisplayInfo[] = [
+  {
+    id: 'preview-1',
+    index: 1,
+    label: 'Monitör 1 · 1920×1080 (Ana)',
+    name: 'Monitör 1',
+    isPrimary: true,
+    internal: true,
+    bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+    workArea: { x: 0, y: 0, width: 1920, height: 1032 },
+    scaleFactor: 1,
+  },
+  {
+    id: 'preview-2',
+    index: 2,
+    label: 'Monitör 2 · 2560×1440',
+    name: 'Monitör 2',
+    isPrimary: false,
+    internal: false,
+    bounds: { x: 1920, y: -180, width: 2560, height: 1440 },
+    workArea: { x: 1920, y: -180, width: 2560, height: 1392 },
+    scaleFactor: 1,
+  },
+];
 
 export const ALL_PANELS: PanelId[] = [
   'media',
@@ -40,6 +66,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   scrollChangesVolume: true,
   edgeVolumeHud: true,
   edgeBrightnessHud: true,
+  notchDisplayId: 'primary',
+  volumeHudDisplayId: 'primary',
+  volumeHudSide: 'left',
+  brightnessHudDisplayId: 'primary',
+  brightnessHudSide: 'right',
   clock24h: true,
   showSeconds: false,
   // Clean, focused Nectar core set — users toggle extra modules ON in Separate Settings!

@@ -228,6 +228,20 @@ export interface WeatherData {
   offline?: boolean;
 }
 
+export type EdgeSide = 'left' | 'right';
+
+export interface DisplayInfo {
+  id: string;
+  index: number;
+  label: string;
+  name: string;
+  isPrimary: boolean;
+  internal?: boolean;
+  bounds: { x: number; y: number; width: number; height: number };
+  workArea: { x: number; y: number; width: number; height: number };
+  scaleFactor: number;
+}
+
 export interface AppSettings {
   language: Language;
   themeId: string;
@@ -243,6 +257,11 @@ export interface AppSettings {
   scrollChangesVolume: boolean;
   edgeVolumeHud: boolean;
   edgeBrightnessHud: boolean;
+  notchDisplayId: string;
+  volumeHudDisplayId: string;
+  volumeHudSide: EdgeSide;
+  brightnessHudDisplayId: string;
+  brightnessHudSide: EdgeSide;
   clock24h: boolean;
   showSeconds: boolean;
   enabledPanels: PanelId[];
@@ -271,7 +290,7 @@ export interface NovaElectronAPI {
   setAppMute: (pid: number, muted: boolean) => void;
   setAudioDevice: (id: string) => void;
   setMicMute: (muted: boolean) => void;
-  setBrightness: (value: number) => void;
+  setBrightness: (value: number, displayId?: string) => void;
   setWifi: (enabled: boolean) => void;
   setBluetooth: (enabled: boolean) => void;
   mediaCommand: (action: 'playpause' | 'next' | 'prev' | 'seek', opts?: { sessionId?: string; positionSec?: number }) => void;
@@ -285,6 +304,7 @@ export interface NovaElectronAPI {
   readSettings: () => Promise<Partial<AppSettings> | null>;
   saveSettings: (settings: AppSettings) => Promise<boolean>;
   getSystemSnapshot: () => Promise<Partial<LiveSystemState>>;
+  getDisplays?: () => Promise<DisplayInfo[]>;
   readClipboardText: () => Promise<string>;
   writeClipboardText: (text: string) => Promise<void>;
   onLiveState: (cb: (state: Partial<LiveSystemState>) => void) => () => void;
@@ -293,6 +313,7 @@ export interface NovaElectronAPI {
   onGlobalShortcut: (cb: (action: string) => void) => () => void;
   onClipboardChange: (cb: (text: string) => void) => () => void;
   onTrayModeChange: (cb: (mode: VisibilityMode) => void) => () => void;
+  onDisplaysUpdated?: (cb: (displays: DisplayInfo[]) => void) => () => void;
 }
 
 declare global {

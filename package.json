@@ -1,7 +1,7 @@
 {
   "name": "coconotch",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "CocoNotch — Ultra-customizable Windows 10/11 Notch Bar with animated Coco companion",
   "type": "module",
   "main": "electron/main.cjs",

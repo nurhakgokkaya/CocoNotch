@@ -20,43 +20,123 @@ Menu.setApplicationMenu(null);
 
 let mainWindow = null;
 let settingsWindow = null;
+let volumeHudWindow = null;
+let brightnessHudWindow = null;
 let tray = null;
 let powerBlockId = null;
 let lastClipText = '';
 let currentMode = 'fixed';
 
 const SETTINGS_PATH = path.join(app.getPath('userData'), 'settings.json');
+const NOTCH_WIN_W = 600;
+const NOTCH_WIN_H = 420;
+const HUD_WIN_W = 68;
+const HUD_WIN_H = 224;
+const HUD_STACK_OFFSET = 118;
+
+const DEFAULT_NATIVE_SETTINGS = {
+  edgeVolumeHud: true,
+  edgeBrightnessHud: true,
+  screenCaptureStealth: false,
+  notchDisplayId: 'primary',
+  volumeHudDisplayId: 'primary',
+  volumeHudSide: 'left',
+  brightnessHudDisplayId: 'primary',
+  brightnessHudSide: 'right',
+};
+
+let currentSettings = { ...DEFAULT_NATIVE_SETTINGS };
+
+function loadSavedSettingsSync() {
+  try {
+    if (fs.existsSync(SETTINGS_PATH)) {
+      const parsed = JSON.parse(fs.readFileSync(SETTINGS_PATH, 'utf8'));
+      if (parsed && typeof parsed === 'object') {
+        currentSettings = { ...DEFAULT_NATIVE_SETTINGS, ...parsed };
+      }
+    }
+  } catch {}
+}
+
+function broadcastToAllWindows(channel, payload) {
+  const targets = [mainWindow, settingsWindow, volumeHudWindow, brightnessHudWindow];
+  for (const win of targets) {
+    if (win && !win.isDestroyed()) {
+      try {
+        win.webContents.send(channel, payload);
+      } catch {}
+    }
+  }
+}
 
 const bridge = new WindowsBridge((liveState) => {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('notch:live-state', liveState);
-  }
-  if (settingsWindow && !settingsWindow.isDestroyed()) {
-    settingsWindow.webContents.send('notch:live-state', liveState);
-  }
+  broadcastToAllWindows('notch:live-state', liveState);
 });
 
-function stripMainChrome() {
-  if (process.platform !== 'win32' || !mainWindow || mainWindow.isDestroyed()) return;
+function stripWindowChrome(win) {
+  if (process.platform !== 'win32' || !win || win.isDestroyed()) return;
   try {
-    const buf = mainWindow.getNativeWindowHandle();
+    const buf = win.getNativeWindowHandle();
     const hwndStr = buf.length >= 8 ? buf.readBigInt64LE(0).toString() : String(buf.readInt32LE(0));
     bridge.stripWindowChrome(hwndStr);
   } catch {}
 }
 
-function createMainWindow() {
+function getSortedDisplays() {
+  return [...screen.getAllDisplays()].sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y);
+}
+
+function getDisplayList() {
+  const primaryId = screen.getPrimaryDisplay().id;
+  return getSortedDisplays().map((d, idx) => {
+    const isPrimary = d.id === primaryId;
+    const baseName = `Monitör ${idx + 1}`;
+    return {
+      id: String(d.id),
+      index: idx + 1,
+      label: `${baseName} · ${d.bounds.width}×${d.bounds.height}${isPrimary ? ' (Ana)' : ''}`,
+      name: baseName,
+      isPrimary,
+      internal: Boolean(d.internal),
+      bounds: { ...d.bounds },
+      workArea: { ...d.workArea },
+      scaleFactor: d.scaleFactor || 1,
+    };
+  });
+}
+
+function resolveDisplay(displayId) {
   const primary = screen.getPrimaryDisplay();
-  const { bounds } = primary;
-  const winW = 600;
-  const winH = 420;
+  if (!displayId || displayId === 'primary') return primary;
+  const match = screen.getAllDisplays().find((d) => String(d.id) === String(displayId));
+  return match || primary;
+}
+
+function positionMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const display = resolveDisplay(currentSettings.notchDisplayId);
+  const { bounds } = display;
+  const x = bounds.x + Math.round((bounds.width - NOTCH_WIN_W) / 2);
+  const y = bounds.y;
+  mainWindow.setBounds({ x, y, width: NOTCH_WIN_W, height: NOTCH_WIN_H });
+  try {
+    const tl = screen.dipToScreenPoint({ x: bounds.x, y: bounds.y });
+    const br = screen.dipToScreenPoint({ x: bounds.x + bounds.width, y: bounds.y + bounds.height });
+    bridge.setNotchBounds(tl.x, tl.y, br.x, br.y);
+  } catch {}
+  stripWindowChrome(mainWindow);
+}
+
+function createMainWindow() {
+  const display = resolveDisplay(currentSettings.notchDisplayId);
+  const { bounds } = display;
 
   mainWindow = new BrowserWindow({
     title: '',
-    x: bounds.x + Math.round((bounds.width - winW) / 2),
+    x: bounds.x + Math.round((bounds.width - NOTCH_WIN_W) / 2),
     y: bounds.y,
-    width: winW,
-    height: winH,
+    width: NOTCH_WIN_W,
+    height: NOTCH_WIN_H,
     transparent: true,
     frame: false,
     thickFrame: false,
@@ -86,12 +166,13 @@ function createMainWindow() {
   mainWindow.setAlwaysOnTop(true, 'screen-saver');
   mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   mainWindow.setIgnoreMouseEvents(true, { forward: true });
+  mainWindow.setContentProtection(Boolean(currentSettings.screenCaptureStealth));
 
   mainWindow.once('ready-to-show', () => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     mainWindow.showInactive();
-    stripMainChrome();
-    setTimeout(stripMainChrome, 450);
+    positionMainWindow();
+    setTimeout(() => stripWindowChrome(mainWindow), 450);
   });
 
   const distIndex = path.join(__dirname, '..', 'dist', 'index.html');
@@ -100,6 +181,110 @@ function createMainWindow() {
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
+}
+
+function getEdgeHudBounds(display, side, verticalOffset = 0) {
+  const wa = display.workArea;
+  const x = side === 'right' ? wa.x + wa.width - HUD_WIN_W : wa.x;
+  const rawY = wa.y + Math.round((wa.height - HUD_WIN_H) / 2) + verticalOffset;
+  const minY = wa.y;
+  const maxY = Math.max(wa.y, wa.y + wa.height - HUD_WIN_H);
+  const y = Math.max(minY, Math.min(maxY, rawY));
+  return { x, y, width: HUD_WIN_W, height: HUD_WIN_H };
+}
+
+function createEdgeHudWindow(kind, bounds) {
+  const win = new BrowserWindow({
+    title: '',
+    x: bounds.x,
+    y: bounds.y,
+    width: bounds.width,
+    height: bounds.height,
+    transparent: true,
+    frame: false,
+    thickFrame: false,
+    autoHideMenuBar: true,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    hasShadow: false,
+    roundedCorners: false,
+    focusable: false,
+    show: false,
+    backgroundColor: '#00000000',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+
+  win.setMenuBarVisibility(false);
+  win.setTitle('');
+  win.on('page-title-updated', (e) => e.preventDefault());
+  win.setAlwaysOnTop(true, 'screen-saver');
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  win.setIgnoreMouseEvents(true, { forward: true });
+  win.setContentProtection(Boolean(currentSettings.screenCaptureStealth));
+
+  win.once('ready-to-show', () => {
+    if (!win || win.isDestroyed()) return;
+    win.showInactive();
+    stripWindowChrome(win);
+    setTimeout(() => stripWindowChrome(win), 450);
+  });
+
+  const distIndex = path.join(__dirname, '..', 'dist', 'index.html');
+  win.loadFile(distIndex, {
+    query: { window: 'edge-hud', kind },
+  });
+
+  win.on('closed', () => {
+    if (kind === 'volume' && volumeHudWindow === win) volumeHudWindow = null;
+    if (kind === 'brightness' && brightnessHudWindow === win) brightnessHudWindow = null;
+  });
+
+  return win;
+}
+
+function syncEdgeHudWindows() {
+  const volEnabled = currentSettings.edgeVolumeHud !== false;
+  const brEnabled = currentSettings.edgeBrightnessHud !== false;
+  const volSide = currentSettings.volumeHudSide === 'right' ? 'right' : 'left';
+  const brSide = currentSettings.brightnessHudSide === 'left' ? 'left' : 'right';
+  const volDisplay = resolveDisplay(currentSettings.volumeHudDisplayId);
+  const brDisplay = resolveDisplay(currentSettings.brightnessHudDisplayId);
+  const stacked = volEnabled && brEnabled && volDisplay.id === brDisplay.id && volSide === brSide;
+
+  if (volEnabled) {
+    const volBounds = getEdgeHudBounds(volDisplay, volSide, stacked ? -HUD_STACK_OFFSET : 0);
+    if (!volumeHudWindow || volumeHudWindow.isDestroyed()) {
+      volumeHudWindow = createEdgeHudWindow('volume', volBounds);
+    } else {
+      volumeHudWindow.setBounds(volBounds);
+      stripWindowChrome(volumeHudWindow);
+    }
+  } else if (volumeHudWindow && !volumeHudWindow.isDestroyed()) {
+    volumeHudWindow.close();
+    volumeHudWindow = null;
+  }
+
+  if (brEnabled) {
+    const brBounds = getEdgeHudBounds(brDisplay, brSide, stacked ? HUD_STACK_OFFSET : 0);
+    if (!brightnessHudWindow || brightnessHudWindow.isDestroyed()) {
+      brightnessHudWindow = createEdgeHudWindow('brightness', brBounds);
+    } else {
+      brightnessHudWindow.setBounds(brBounds);
+      stripWindowChrome(brightnessHudWindow);
+    }
+  } else if (brightnessHudWindow && !brightnessHudWindow.isDestroyed()) {
+    brightnessHudWindow.close();
+    brightnessHudWindow = null;
+  }
 }
 
 function openSettingsWindow(initialTab = 'modules') {
@@ -112,9 +297,9 @@ function openSettingsWindow(initialTab = 'modules') {
 
   settingsWindow = new BrowserWindow({
     title: 'CocoNotch Ayarlar',
-    width: 760,
-    height: 560,
-    minWidth: 660,
+    width: 780,
+    height: 580,
+    minWidth: 680,
     minHeight: 480,
     center: true,
     frame: false,
@@ -149,7 +334,7 @@ function openSettingsWindow(initialTab = 'modules') {
 
 function buildTrayMenu() {
   const menu = Menu.buildFromTemplate([
-    { label: 'CocoNotch v1.0', enabled: false },
+    { label: 'CocoNotch v1.1', enabled: false },
     { type: 'separator' },
     {
       label: 'Akıllı (Pencere Gelince Gizle)',
@@ -179,6 +364,7 @@ function buildTrayMenu() {
       },
     },
     { type: 'separator' },
+    { label: 'Ekran & HUD Ayarları', click: () => openSettingsWindow('displays') },
     { label: 'Ayarları Aç', click: () => openSettingsWindow('modules') },
     { label: 'Yeniden Başlat', click: () => { app.relaunch(); app.exit(0); } },
     { label: 'Çıkış', click: () => app.quit() },
@@ -203,10 +389,11 @@ function registerShortcuts() {
 }
 
 function registerIpc() {
-  // Fast fire-and-forget IPC for zero-latency mouse forwarding & sliders
-  ipcMain.on('notch:set-ignore-mouse', (_, ignore) => {
-    if (!mainWindow || mainWindow.isDestroyed()) return;
-    mainWindow.setIgnoreMouseEvents(Boolean(ignore), { forward: true });
+  // Per-window click-through forwarding so notch and each edge HUD control their own region
+  ipcMain.on('notch:set-ignore-mouse', (event, ignore) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win || win.isDestroyed()) return;
+    win.setIgnoreMouseEvents(Boolean(ignore), { forward: true });
   });
   ipcMain.on('notch:set-focusable', (_, val) => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -215,7 +402,7 @@ function registerIpc() {
     if (f) {
       mainWindow.focus();
     } else if (process.platform === 'win32') {
-      setTimeout(stripMainChrome, 60);
+      setTimeout(() => stripWindowChrome(mainWindow), 60);
     }
   });
   ipcMain.on('notch:ui-active', (_, active) => {
@@ -228,7 +415,11 @@ function registerIpc() {
     }
   });
   ipcMain.on('notch:set-content-protection', (_, enabled) => {
-    mainWindow?.setContentProtection(Boolean(enabled));
+    const flag = Boolean(enabled);
+    currentSettings.screenCaptureStealth = flag;
+    mainWindow?.setContentProtection(flag);
+    volumeHudWindow?.setContentProtection(flag);
+    brightnessHudWindow?.setContentProtection(flag);
   });
   ipcMain.on('notch:set-keep-awake', (_, enabled) => {
     if (enabled && powerBlockId === null) powerBlockId = powerSaveBlocker.start('prevent-display-sleep');
@@ -245,7 +436,24 @@ function registerIpc() {
   ipcMain.on('notch:set-app-mute', (_, { pid, muted }) => bridge.setAppMute(pid, muted));
   ipcMain.on('notch:set-audio-device', (_, id) => bridge.setAudioDevice(id));
   ipcMain.on('notch:set-mic-mute', (_, muted) => bridge.setMicMute(muted));
-  ipcMain.on('notch:set-brightness', (_, v) => bridge.setBrightness(v));
+  ipcMain.on('notch:set-brightness', (_, payload) => {
+    const value = typeof payload === 'object' && payload !== null ? payload.value : payload;
+    const displayId =
+      typeof payload === 'object' && payload !== null && payload.displayId
+        ? payload.displayId
+        : currentSettings.brightnessHudDisplayId;
+    const display = resolveDisplay(displayId);
+    let target = null;
+    try {
+      const centerDip = {
+        x: display.bounds.x + Math.round(display.bounds.width / 2),
+        y: display.bounds.y + Math.round(display.bounds.height / 2),
+      };
+      const centerPx = screen.dipToScreenPoint(centerDip);
+      target = { x: centerPx.x, y: centerPx.y, internal: Boolean(display.internal) };
+    } catch {}
+    bridge.setBrightness(value, target);
+  });
   ipcMain.on('notch:set-wifi', (_, enabled) => bridge.setWifi(enabled));
   ipcMain.on('notch:set-bluetooth', (_, enabled) => bridge.setBluetooth(enabled));
   ipcMain.on('notch:media-cmd', (_, payload) => {
@@ -272,6 +480,7 @@ function registerIpc() {
   });
 
   ipcMain.handle('notch:system-snapshot', () => bridge.getSnapshot());
+  ipcMain.handle('notch:get-displays', () => getDisplayList());
   ipcMain.handle('notch:search-files', (_, q) => bridge.searchFilesAndApps(q));
   ipcMain.handle('notch:read-clipboard', () => clipboard.readText());
   ipcMain.handle('notch:write-clipboard', (_, text) => {
@@ -298,13 +507,11 @@ function registerIpc() {
   });
   ipcMain.handle('notch:save-settings', (_, settings) => {
     try {
+      currentSettings = { ...DEFAULT_NATIVE_SETTINGS, ...(settings || {}) };
       fs.writeFileSync(SETTINGS_PATH, JSON.stringify(settings, null, 2), 'utf8');
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('notch:settings-updated', settings);
-      }
-      if (settingsWindow && !settingsWindow.isDestroyed()) {
-        settingsWindow.webContents.send('notch:settings-updated', settings);
-      }
+      positionMainWindow();
+      syncEdgeHudWindows();
+      broadcastToAllWindows('notch:settings-updated', settings);
       return true;
     } catch {
       return false;
@@ -312,12 +519,25 @@ function registerIpc() {
   });
 }
 
+function handleDisplayTopologyChange() {
+  positionMainWindow();
+  syncEdgeHudWindows();
+  broadcastToAllWindows('notch:displays-updated', getDisplayList());
+}
+
 app.whenReady().then(() => {
+  loadSavedSettingsSync();
   bridge.start(app.getPath('userData'));
   registerIpc();
   createMainWindow();
+  positionMainWindow();
+  syncEdgeHudWindows();
   createTray();
   registerShortcuts();
+
+  screen.on('display-added', handleDisplayTopologyChange);
+  screen.on('display-removed', handleDisplayTopologyChange);
+  screen.on('display-metrics-changed', handleDisplayTopologyChange);
 
   setInterval(() => {
     const text = clipboard.readText();

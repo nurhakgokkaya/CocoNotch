@@ -195,10 +195,26 @@ class WindowsBridge {
     this.send({ cmd: 'mic_mute', value: Boolean(muted) });
   }
 
-  setBrightness(value) {
+  setNotchBounds(left, top, right, bottom) {
+    this.send({
+      cmd: 'notch_bounds',
+      left: Math.round(Number(left) || 0),
+      top: Math.round(Number(top) || 0),
+      right: Math.round(Number(right) || 0),
+      bottom: Math.round(Number(bottom) || 0),
+    });
+  }
+
+  setBrightness(value, target) {
     const b = Math.max(5, Math.min(100, Math.round(Number(value) || 5)));
     this.lastState.brightness = b;
-    this.send({ cmd: 'brightness', value: b });
+    const payload = { cmd: 'brightness', value: b };
+    if (target && typeof target.x === 'number' && typeof target.y === 'number') {
+      payload.x = Math.round(target.x);
+      payload.y = Math.round(target.y);
+      payload.internal = Boolean(target.internal);
+    }
+    this.send(payload);
   }
 
   mediaCommand(action, opts = {}) {

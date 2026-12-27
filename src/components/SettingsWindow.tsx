@@ -6,12 +6,15 @@ import {
   Heart,
   LayoutGrid,
   Minus,
+  Monitor,
   Palette,
   RotateCcw,
   Settings,
   Sliders,
   Smile,
+  Sun,
   Upload,
+  Volume2,
   X,
 } from 'lucide-react';
 import type {
@@ -19,13 +22,15 @@ import type {
   BuddyAccessory,
   BuddyPersonality,
   BuddySkin,
+  DisplayInfo,
+  EdgeSide,
   PanelId,
   SeasonalEffect,
   SurfaceTexture,
   ThemeFamily,
   VisibilityMode,
 } from '../types/notch';
-import { ALL_PANELS, DEFAULT_SETTINGS } from '../data/defaults';
+import { ALL_PANELS, DEFAULT_SETTINGS, PREVIEW_DISPLAYS } from '../data/defaults';
 import { NOTCH_THEMES } from '../data/themes';
 import {
   ACCESSORY_LABELS,
@@ -38,10 +43,11 @@ import {
 import { isElectron } from '../services/platformBridge';
 import { NotchBuddy } from './NotchBuddy';
 
-export type SettingsTabId = 'modules' | 'general' | 'themes' | 'buddy' | 'backup';
+export type SettingsTabId = 'modules' | 'general' | 'displays' | 'themes' | 'buddy' | 'backup';
 
 interface SettingsWindowProps {
   settings: AppSettings;
+  displays?: DisplayInfo[];
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onPetBuddy?: (combo: number) => void;
   initialTab?: SettingsTabId;
@@ -52,6 +58,7 @@ interface SettingsWindowProps {
 
 export const SettingsWindow: React.FC<SettingsWindowProps> = ({
   settings,
+  displays = PREVIEW_DISPLAYS,
   onUpdateSettings,
   onPetBuddy,
   initialTab = 'modules',
@@ -161,6 +168,9 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
           </button>
           <button type="button" className={`sw-nav-btn ${tab === 'general' ? 'active' : ''}`} onClick={() => setTab('general')}>
             <Sliders size={15} /> {lang === 'tr' ? 'Davranışlar' : 'Behavior'}
+          </button>
+          <button type="button" className={`sw-nav-btn ${tab === 'displays' ? 'active' : ''}`} onClick={() => setTab('displays')}>
+            <Monitor size={15} /> {lang === 'tr' ? 'Ekranlar' : 'Displays'}
           </button>
           <button type="button" className={`sw-nav-btn ${tab === 'themes' ? 'active' : ''}`} onClick={() => setTab('themes')}>
             <Palette size={15} /> {lang === 'tr' ? 'Temalar (28+)' : 'Themes (28+)'}
@@ -297,13 +307,16 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
                     </div>
                     <div className="sw-row">
                       <div className="sw-row-text">
-                        <span className="sw-label">{lang === 'tr' ? 'Sol / Sağ Kenar Ses & Parlaklık HUD' : 'Edge Volume & Brightness HUDs'}</span>
+                        <span className="sw-label">{lang === 'tr' ? 'Çoklu Monitör & Kenar HUD' : 'Multi-Monitor & Edge HUDs'}</span>
+                        <span className="sw-desc">
+                          {lang === 'tr'
+                            ? 'Notch, ses ve parlaklık çubuklarının monitör ve Sol/Sağ kenar yerleşimini ayarlayın'
+                            : 'Assign monitor and Left/Right edge placement for Notch, Volume & Brightness'}
+                        </span>
                       </div>
-                      <button
-                        type="button"
-                        className={`sw-toggle ${settings.edgeVolumeHud ? 'on' : ''}`}
-                        onClick={() => onUpdateSettings({ edgeVolumeHud: !settings.edgeVolumeHud, edgeBrightnessHud: !settings.edgeVolumeHud })}
-                      />
+                      <button type="button" className="sw-chip primary" onClick={() => setTab('displays')}>
+                        {lang === 'tr' ? 'Ekranları Yönet' : 'Manage Displays'}
+                      </button>
                     </div>
                     <div className="sw-row">
                       <div className="sw-row-text">
@@ -314,6 +327,219 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({
                   </div>
                 </>
               )}
+
+              {tab === 'displays' && (() => {
+                const list = displays.length > 0 ? displays : PREVIEW_DISPLAYS;
+                const primaryId = list.find((d) => d.isPrimary)?.id || list[0].id;
+                const resolveId = (val: string) => (!val || val === 'primary' || !list.some((d) => d.id === val) ? primaryId : val);
+                const notchId = resolveId(settings.notchDisplayId);
+                const volId = resolveId(settings.volumeHudDisplayId);
+                const brId = resolveId(settings.brightnessHudDisplayId);
+                const sameEdgeStacked =
+                  settings.edgeVolumeHud &&
+                  settings.edgeBrightnessHud &&
+                  volId === brId &&
+                  settings.volumeHudSide === settings.brightnessHudSide;
+
+                const minX = Math.min(...list.map((d) => d.bounds.x));
+                const minY = Math.min(...list.map((d) => d.bounds.y));
+                const maxX = Math.max(...list.map((d) => d.bounds.x + d.bounds.width));
+                const maxY = Math.max(...list.map((d) => d.bounds.y + d.bounds.height));
+                const totalW = Math.max(1, maxX - minX);
+                const totalH = Math.max(1, maxY - minY);
+                const stageW = 476;
+                const stageH = 128;
+                const scale = Math.min(stageW / totalW, stageH / totalH);
+                const drawnW = totalW * scale;
+                const drawnH = totalH * scale;
+                const offsetLeft = (stageW - drawnW) / 2;
+                const offsetTop = (stageH - drawnH) / 2;
+
+                const renderSideChips = (current: EdgeSide, onPick: (s: EdgeSide) => void) => (
+                  <div style={{ display: 'flex', gap: 5 }}>
+                    <button
+                      type="button"
+                      className={`sw-chip ${current === 'left' ? 'active' : ''}`}
+                      onClick={() => onPick('left')}
+                    >
+                      {lang === 'tr' ? 'Sol Kenar' : 'Left Edge'}
+                    </button>
+                    <button
+                      type="button"
+                      className={`sw-chip ${current === 'right' ? 'active' : ''}`}
+                      onClick={() => onPick('right')}
+                    >
+                      {lang === 'tr' ? 'Sağ Kenar' : 'Right Edge'}
+                    </button>
+                  </div>
+                );
+
+                return (
+                  <>
+                    <div className="sw-section">
+                      <div className="sw-section-title">
+                        {lang === 'tr' ? 'Ekran Yerleşim Önizlemesi (Notch için monitöre tıklayın)' : 'Display Layout Preview (Click a monitor for Notch)'}
+                      </div>
+                      <div className="sw-monitor-stage">
+                        <div style={{ position: 'relative', width: stageW, height: stageH, maxWidth: '100%' }}>
+                          {list.map((d) => {
+                            const hasNotch = d.id === notchId;
+                            const hasVol = settings.edgeVolumeHud && d.id === volId;
+                            const hasBr = settings.edgeBrightnessHud && d.id === brId;
+                            const boxStyle: React.CSSProperties = {
+                              left: offsetLeft + (d.bounds.x - minX) * scale + 3,
+                              top: offsetTop + (d.bounds.y - minY) * scale + 3,
+                              width: Math.max(72, d.bounds.width * scale - 6),
+                              height: Math.max(52, d.bounds.height * scale - 6),
+                            };
+                            return (
+                              <button
+                                key={d.id}
+                                type="button"
+                                className={`sw-monitor-box ${hasNotch ? 'has-notch' : ''}`}
+                                style={boxStyle}
+                                onClick={() => onUpdateSettings({ notchDisplayId: d.isPrimary ? 'primary' : d.id })}
+                                title={d.label}
+                              >
+                                {hasNotch && <span className="sw-mon-notch" />}
+                                {hasVol && (
+                                  <span
+                                    className={`sw-mon-edge-bar volume ${settings.volumeHudSide} ${sameEdgeStacked ? 'slot-top' : ''}`}
+                                    title={lang === 'tr' ? 'Ses HUD' : 'Volume HUD'}
+                                  />
+                                )}
+                                {hasBr && (
+                                  <span
+                                    className={`sw-mon-edge-bar brightness ${settings.brightnessHudSide} ${sameEdgeStacked ? 'slot-bottom' : ''}`}
+                                    title={lang === 'tr' ? 'Parlaklık HUD' : 'Brightness HUD'}
+                                  />
+                                )}
+                                <span className="sw-mon-title">{d.name}</span>
+                                <span className="sw-mon-res">
+                                  {d.bounds.width}×{d.bounds.height}
+                                </span>
+                                {d.isPrimary && (
+                                  <span className="sw-mon-primary">{lang === 'tr' ? 'Ana' : 'Primary'}</span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      <div className="sw-mon-legend">
+                        <span>
+                          <span className="sw-legend-dot" style={{ background: 'var(--notch-accent)' }} />
+                          Notch
+                        </span>
+                        <span>
+                          <span className="sw-legend-dot" style={{ background: '#38bdf8' }} />
+                          {lang === 'tr' ? 'Ses HUD' : 'Volume HUD'}
+                        </span>
+                        <span>
+                          <span className="sw-legend-dot" style={{ background: '#f59e0b' }} />
+                          {lang === 'tr' ? 'Parlaklık HUD' : 'Brightness HUD'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="sw-section">
+                      <div className="sw-section-title">{lang === 'tr' ? 'Notch Konumu' : 'Notch Placement'}</div>
+                      <div className="sw-row">
+                        <div className="sw-row-text">
+                          <span className="sw-label">{lang === 'tr' ? 'Notch Monitörü' : 'Notch Monitor'}</span>
+                          <span className="sw-desc">
+                            {lang === 'tr'
+                              ? 'Üstteki çentiğin hangi monitörde görüneceğini seçin'
+                              : 'Choose which monitor hosts the top notch bar'}
+                          </span>
+                        </div>
+                        <select
+                          className="sw-select"
+                          value={settings.notchDisplayId || 'primary'}
+                          onChange={(e) => onUpdateSettings({ notchDisplayId: e.target.value })}
+                        >
+                          <option value="primary">{lang === 'tr' ? 'Ana Monitör (Otomatik)' : 'Primary Monitor (Auto)'}</option>
+                          {list.map((d) => (
+                            <option key={d.id} value={d.id}>{d.label}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="sw-section">
+                      <div className="sw-section-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <Volume2 size={13} style={{ color: '#38bdf8' }} />
+                        {lang === 'tr' ? 'Kenar Ses Ayarı (Volume HUD)' : 'Edge Volume HUD'}
+                      </div>
+                      <div className="sw-row">
+                        <div className="sw-row-text">
+                          <span className="sw-label">{lang === 'tr' ? 'Ses Kenar Çubuğunu Göster' : 'Enable Volume Edge HUD'}</span>
+                          <span className="sw-desc">
+                            {lang === 'tr'
+                              ? 'Fareyi seçili monitör kenarına getirdiğinizde kenara yapışık açılır'
+                              : 'Slides out flush from the selected monitor edge on hover'}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className={`sw-toggle ${settings.edgeVolumeHud ? 'on' : ''}`}
+                          onClick={() => onUpdateSettings({ edgeVolumeHud: !settings.edgeVolumeHud })}
+                        />
+                      </div>
+                      <div className="sw-hud-controls">
+                        <select
+                          className="sw-select"
+                          value={settings.volumeHudDisplayId || 'primary'}
+                          disabled={!settings.edgeVolumeHud}
+                          onChange={(e) => onUpdateSettings({ volumeHudDisplayId: e.target.value })}
+                        >
+                          <option value="primary">{lang === 'tr' ? 'Ana Monitör (Otomatik)' : 'Primary Monitor (Auto)'}</option>
+                          {list.map((d) => (
+                            <option key={d.id} value={d.id}>{d.label}</option>
+                          ))}
+                        </select>
+                        {renderSideChips(settings.volumeHudSide, (side) => onUpdateSettings({ volumeHudSide: side }))}
+                      </div>
+                    </div>
+
+                    <div className="sw-section">
+                      <div className="sw-section-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <Sun size={13} style={{ color: '#f59e0b' }} />
+                        {lang === 'tr' ? 'Kenar Parlaklık Ayarı (Brightness HUD)' : 'Edge Brightness HUD'}
+                      </div>
+                      <div className="sw-row">
+                        <div className="sw-row-text">
+                          <span className="sw-label">{lang === 'tr' ? 'Parlaklık Kenar Çubuğunu Göster' : 'Enable Brightness Edge HUD'}</span>
+                          <span className="sw-desc">
+                            {lang === 'tr'
+                              ? 'Harici monitörlerde DDC/CI, dizüstünde WMI ile hedef ekran parlaklığını ayarlar'
+                              : 'Controls target monitor brightness via DDC/CI (external) or WMI (internal)'}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className={`sw-toggle ${settings.edgeBrightnessHud ? 'on' : ''}`}
+                          onClick={() => onUpdateSettings({ edgeBrightnessHud: !settings.edgeBrightnessHud })}
+                        />
+                      </div>
+                      <div className="sw-hud-controls">
+                        <select
+                          className="sw-select"
+                          value={settings.brightnessHudDisplayId || 'primary'}
+                          disabled={!settings.edgeBrightnessHud}
+                          onChange={(e) => onUpdateSettings({ brightnessHudDisplayId: e.target.value })}
+                        >
+                          <option value="primary">{lang === 'tr' ? 'Ana Monitör (Otomatik)' : 'Primary Monitor (Auto)'}</option>
+                          {list.map((d) => (
+                            <option key={d.id} value={d.id}>{d.label}</option>
+                          ))}
+                        </select>
+                        {renderSideChips(settings.brightnessHudSide, (side) => onUpdateSettings({ brightnessHudSide: side }))}
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
 
               {tab === 'themes' && (
                 <>

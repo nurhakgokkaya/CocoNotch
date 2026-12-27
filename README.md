@@ -1,8 +1,10 @@
-# CocoNotch v1.0.0 — Windows 10/11 Notch Bar
+# CocoNotch v1.1.0 — Windows 10/11 Notch Bar
 
-**CocoNotch**, Nectar ve modern Windows notch / Dynamic Island deneyimlerinden ilham alınarak geliştirilmiş; sade, yüksek performanslı, **28+ özelleştirilebilir temaya**, **özel kontrol merkezine**, **canlı medya oynatıcısına** ve **Coco** adlı etkileşimli masaüstü arkadaşına sahip Windows 10/11 Notch Bar uygulamasıdır.
+**CocoNotch**, Nectar ve modern Windows notch / Dynamic Island deneyimlerinden ilham alınarak geliştirilmiş; sade, yüksek performanslı, **28+ özelleştirilebilir temaya**, **çoklu monitör kenar Ses/Parlaklık çubuklarına**, **özel kontrol merkezine**, **canlı medya oynatıcısına** ve **Coco** adlı etkileşimli masaüstü arkadaşına sahip Windows 10/11 Notch Bar uygulamasıdır.
 
-## Öne Çıkan Özellikler (v1.0.0)
+## Öne Çıkan Özellikler (v1.1.0)
+
+- **Çoklu Monitör & Kenara Yapışık Ses/Parlaklık HUD**: Ses ve parlaklık çubukları bağımsız şeffaf overlay pencereleri olarak doğrudan seçili monitörün sol veya sağ kenarına sıfır boşlukla yapışır. Ayarlar > **`Ekranlar`** sekmesindeki etkileşimli yerleşim şeması üzerinden **Notch**, **Ses HUD** ve **Parlaklık HUD** için ayrı monitör ve **Sol / Sağ kenar** seçilebilir; harici monitörlerde DDC/CI, dizüstünde WMI parlaklık kontrolü uygulanır.
 
 - **Coco (Kişisel Masaüstü Arkadaşı)**: Notch içinde yaşayan, fareyi takip eden, müzik çalarken ritme uyan ve özelleştirilebilir kafa karakteri.
   - Özelleştirilebilir **isim**, **4 kişilik modu** (`Neşeli`, `Sakin`, `Enerjik`, `Uykulu`), **8 görünüm** (`Coco Top`, `Neko`, `Pufi`, `Filiz`, `Siber Bot`, `Slime`, `Hoshi`, `Panda`) ve **8 aksesuar**.

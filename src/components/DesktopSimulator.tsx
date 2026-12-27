@@ -149,7 +149,7 @@ export const DesktopSimulator: React.FC<DesktopSimulatorProps> = ({
 
       <div className="win11-taskbar">
         <div className="text-xs" style={{ color: 'rgba(241,245,249,0.65)' }}>
-          CocoNotch v1.0 · Nectar Style
+          CocoNotch v1.1 · Nectar Style
         </div>
         <div className="taskbar-center">
           <button type="button" className="taskbar-app-btn" onClick={onOpenSettings} title={language === 'tr' ? 'Ayarlar' : 'Settings'}>

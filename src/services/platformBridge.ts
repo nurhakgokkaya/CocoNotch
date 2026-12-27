@@ -1,4 +1,5 @@
-import type { AppSettings, LiveSystemState, VisibilityMode } from '../types/notch';
+import type { AppSettings, DisplayInfo, LiveSystemState, VisibilityMode } from '../types/notch';
+import { PREVIEW_DISPLAYS } from '../data/defaults';
 
 const STORAGE_KEY = 'coconotch_settings_v1';
 const LEGACY_STORAGE_KEY = 'novanotch_settings_v2';
@@ -81,6 +82,23 @@ export function syncVisibilityToTray(mode: VisibilityMode) {
   if (isElectron && window.novaElectron) {
     window.novaElectron.setVisibilityMode(mode);
   }
+}
+
+export async function getDisplays(): Promise<DisplayInfo[]> {
+  if (isElectron && window.novaElectron?.getDisplays) {
+    try {
+      const list = await window.novaElectron.getDisplays();
+      if (Array.isArray(list) && list.length > 0) return list;
+    } catch {}
+  }
+  return PREVIEW_DISPLAYS;
+}
+
+export function subscribeDisplays(cb: (displays: DisplayInfo[]) => void): () => void {
+  if (isElectron && window.novaElectron?.onDisplaysUpdated) {
+    return window.novaElectron.onDisplaysUpdated(cb);
+  }
+  return () => {};
 }
 
 export function computeHealthScore(s: LiveSystemState): number {

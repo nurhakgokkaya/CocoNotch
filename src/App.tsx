@@ -10,13 +10,12 @@ import {
   Settings,
   SlidersHorizontal,
   Smile,
-  Sun,
-  Volume2,
 } from 'lucide-react';
 import type {
   AppSettings,
   BuddyMood,
   ClipboardItem,
+  DisplayInfo,
   LiveSystemState,
   NotificationItem,
   PanelId,
@@ -24,13 +23,20 @@ import type {
   ShelfItem,
   WeatherData,
 } from './types/notch';
-import { DEFAULT_SETTINGS, INITIAL_CLIPBOARD, INITIAL_NOTIFICATIONS, PREVIEW_LIVE_STATE } from './data/defaults';
+import {
+  DEFAULT_SETTINGS,
+  INITIAL_CLIPBOARD,
+  INITIAL_NOTIFICATIONS,
+  PREVIEW_DISPLAYS,
+  PREVIEW_LIVE_STATE,
+} from './data/defaults';
 import { getThemeById } from './data/themes';
 import { getAffectionLevel, PANEL_LABELS } from './data/i18n';
 import { fetchWeather } from './services/weatherService';
 import { extractDominantAccent } from './services/artPalette';
 import {
   copyToClipboard,
+  getDisplays,
   isElectron,
   loadSettings,
   openExternalOrApp,
@@ -38,11 +44,13 @@ import {
   setMouseIgnore,
   setNativeUiActive,
   setWindowFocusable,
+  subscribeDisplays,
   syncSettingsWindowBg,
   syncVisibilityToTray,
 } from './services/platformBridge';
 import { useTrailingThrottle } from './hooks/useTrailingThrottle';
 import { NotchBuddy } from './components/NotchBuddy';
+import { EdgeHudControl } from './components/EdgeHudControl';
 import { SeasonalOverlay } from './components/SeasonalOverlay';
 import { DesktopSimulator } from './components/DesktopSimulator';
 import { SettingsWindow, type SettingsTabId } from './components/SettingsWindow';
@@ -110,11 +118,15 @@ const PANEL_ICONS: Record<PanelId, React.ReactNode> = {
 
 export function App() {
   const urlParams = useMemo(() => new URLSearchParams(window.location.search), []);
-  const isSettingsOnlyWindow = urlParams.get('window') === 'settings';
+  const windowMode = urlParams.get('window');
+  const isSettingsOnlyWindow = windowMode === 'settings';
+  const isEdgeHudWindow = windowMode === 'edge-hud';
+  const edgeHudKind: 'volume' | 'brightness' = urlParams.get('kind') === 'brightness' ? 'brightness' : 'volume';
   const initialSettingsTab = (urlParams.get('tab') as SettingsTabId) || 'modules';
 
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [live, setLive] = useState<LiveSystemState>(PREVIEW_LIVE_STATE);
+  const [displays, setDisplays] = useState<DisplayInfo[]>(PREVIEW_DISPLAYS);
   const [expanded, setExpanded] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [activePanel, setActivePanel] = useState<PanelId>('media');
@@ -135,8 +147,6 @@ export function App() {
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [petSignal, setPetSignal] = useState(0);
-  const [leftHudOpen, setLeftHudOpen] = useState(false);
-  const [rightHudOpen, setRightHudOpen] = useState(false);
 
   // Collections
   const [shelf, setShelf] = useState<ShelfItem[]>([]);
@@ -269,6 +279,14 @@ export function App() {
       }
     });
 
+    let unsubDisplays = () => {};
+    getDisplays().then((list) => {
+      if (Array.isArray(list) && list.length > 0) setDisplays(list);
+    });
+    unsubDisplays = subscribeDisplays((list) => {
+      if (Array.isArray(list) && list.length > 0) setDisplays(list);
+    });
+
     if (isElectron && window.novaElectron) {
       window.novaElectron.getSystemSnapshot().then((snap) => {
         if (snap) {
@@ -294,24 +312,28 @@ export function App() {
         updateSettings({ visibilityMode: mode });
       });
       return () => {
+        unsubDisplays();
         unsubState();
         unsubSettings();
         unsubClip();
         unsubMode();
       };
     }
+    return () => {
+      unsubDisplays();
+    };
   }, [updateSettings, mergeIncomingNotifications]);
 
   // Keep native host polling cadence aligned with expanded/collapsed UI state
   useEffect(() => {
-    if (!isSettingsOnlyWindow) {
+    if (!isSettingsOnlyWindow && !isEdgeHudWindow) {
       setNativeUiActive(expanded);
     }
-  }, [expanded, isSettingsOnlyWindow]);
+  }, [expanded, isSettingsOnlyWindow, isEdgeHudWindow]);
 
   // Keep notch non-focusable on Win11 DWM to eliminate top white frame; enable focus only when typing
   useEffect(() => {
-    if (isSettingsOnlyWindow) return;
+    if (isSettingsOnlyWindow || isEdgeHudWindow) return;
     const isEditable = (el: EventTarget | null) =>
       el instanceof HTMLElement &&
       (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
@@ -327,7 +349,7 @@ export function App() {
       window.removeEventListener('focusin', onFocusIn);
       window.removeEventListener('focusout', onFocusOut);
     };
-  }, [isSettingsOnlyWindow]);
+  }, [isSettingsOnlyWindow, isEdgeHudWindow]);
 
   // Keep activePanel valid if user hides a module in Separate Settings Window
   useEffect(() => {
@@ -336,14 +358,14 @@ export function App() {
     }
   }, [settings.enabledPanels, activePanel]);
 
-  // Sync native flags
+  // Sync native flags (main notch window only)
   useEffect(() => {
-    if (isElectron && window.novaElectron) {
+    if (!isSettingsOnlyWindow && !isEdgeHudWindow && isElectron && window.novaElectron) {
       window.novaElectron.setContentProtection(settings.screenCaptureStealth);
       window.novaElectron.setKeepAwake(keepAwake);
       syncVisibilityToTray(settings.visibilityMode);
     }
-  }, [settings.screenCaptureStealth, settings.visibilityMode, keepAwake]);
+  }, [settings.screenCaptureStealth, settings.visibilityMode, keepAwake, isSettingsOnlyWindow, isEdgeHudWindow]);
 
   // Apply active theme tokens (all 28 themes + custom studio + synchronized Settings window!)
   const activeTheme = useMemo(() => getThemeById(settings.themeId), [settings.themeId]);
@@ -389,8 +411,10 @@ export function App() {
       isLight ? '0 22px 60px rgba(15, 23, 42, 0.24)' : '0 26px 68px rgba(0, 0, 0, 0.62)'
     );
     document.documentElement.dataset.themeMode = isLight ? 'light' : 'dark';
-    syncSettingsWindowBg(swBg);
-  }, [activeTheme, settings.customTheme]);
+    if (isSettingsOnlyWindow || !isElectron) {
+      syncSettingsWindowBg(swBg);
+    }
+  }, [activeTheme, settings.customTheme, isSettingsOnlyWindow]);
 
   // Smart Clock Timer: 1s only when seconds/timer/preview-media needs it, else 10s to save battery
   const anyMediaPlaying = live.mediaSessions.some((m) => m.isPlaying);
@@ -446,7 +470,9 @@ export function App() {
   }, [sendVolumeThrottled]);
 
   const sendBrightnessThrottled = useTrailingThrottle((v: number) => {
-    if (isElectron && window.novaElectron) window.novaElectron.setBrightness(v);
+    if (isElectron && window.novaElectron) {
+      window.novaElectron.setBrightness(v, settingsRef.current.brightnessHudDisplayId);
+    }
   }, 40);
   const handleBrightnessChange = useCallback((v: number) => {
     const clamped = Math.max(5, Math.min(100, Math.round(v)));
@@ -513,16 +539,42 @@ export function App() {
     }
   };
 
+  const handleToggleMasterMute = () => {
+    const next = !live.muted;
+    setLive((p) => ({ ...p, muted: next }));
+    if (isElectron && window.novaElectron) window.novaElectron.setMute(next);
+  };
+
   // Standalone Separate Settings Window render mode (Electron ?window=settings)
   if (isSettingsOnlyWindow) {
     return (
       <SettingsWindow
         settings={settings}
+        displays={displays}
         onUpdateSettings={updateSettings}
         onPetBuddy={handlePetBuddy}
         initialTab={initialSettingsTab}
         onToast={showToast}
       />
+    );
+  }
+
+  // Standalone Edge-Docked Volume / Brightness HUD window (Electron ?window=edge-hud&kind=...)
+  if (isEdgeHudWindow) {
+    const isVol = edgeHudKind === 'volume';
+    return (
+      <div style={{ width: '100%', height: '100%', position: 'relative', overflow: 'hidden' }}>
+        <EdgeHudControl
+          kind={edgeHudKind}
+          side={isVol ? settings.volumeHudSide : settings.brightnessHudSide}
+          value={isVol ? live.volume : live.brightness}
+          muted={isVol ? live.muted : false}
+          powerSaver={settings.powerSaver}
+          onChange={isVol ? handleVolumeChange : handleBrightnessChange}
+          onToggleMute={isVol ? handleToggleMasterMute : undefined}
+          onMouseIgnoreChange={setMouseIgnore}
+        />
+      </div>
     );
   }
 
@@ -690,56 +742,41 @@ export function App() {
         />
       )}
 
-      {/* Edge Volume / Brightness Hover HUDs */}
-      {settings.edgeVolumeHud && (
-        <>
-          <div className="edge-hud-trigger left" onMouseEnter={() => { setLeftHudOpen(true); setMouseIgnore(false); }} onMouseLeave={() => { setLeftHudOpen(false); setMouseIgnore(true); }} />
-          <AnimatePresence>
-            {leftHudOpen && (
-              <motion.div
-                className="edge-hud-pill left"
-                initial={{ opacity: 0, x: -16 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -16 }}
-                onMouseEnter={() => { setLeftHudOpen(true); setMouseIgnore(false); }}
-                onMouseLeave={() => { setLeftHudOpen(false); setMouseIgnore(true); }}
-              >
-                <Volume2 size={14} color="var(--notch-accent)" />
-                <div className="edge-slider-track">
-                  <div className="edge-slider-fill" style={{ height: `${live.muted ? 0 : live.volume}%` }} />
-                  <input type="range" className="edge-slider-input" min={0} max={100} value={live.muted ? 0 : live.volume} onChange={(e) => handleVolumeChange(Number(e.target.value))} />
-                </div>
-                <span style={{ fontSize: 10.5, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{live.muted ? 0 : live.volume}</span>
-              </motion.div>
+      {/* Browser Preview Only: Edge Volume / Brightness Hover HUDs (Electron renders them in dedicated edge-docked windows) */}
+      {!isElectron && (() => {
+        const volOn = settings.edgeVolumeHud;
+        const brOn = settings.edgeBrightnessHud;
+        const primaryId = displays.find((d) => d.isPrimary)?.id || displays[0]?.id || 'primary';
+        const resolvedVolMon = settings.volumeHudDisplayId === 'primary' ? primaryId : settings.volumeHudDisplayId;
+        const resolvedBrMon = settings.brightnessHudDisplayId === 'primary' ? primaryId : settings.brightnessHudDisplayId;
+        const stacked = volOn && brOn && resolvedVolMon === resolvedBrMon && settings.volumeHudSide === settings.brightnessHudSide;
+        return (
+          <>
+            {volOn && (
+              <EdgeHudControl
+                kind="volume"
+                side={settings.volumeHudSide}
+                value={live.volume}
+                muted={live.muted}
+                stackedSlot={stacked ? 'top' : 'single'}
+                powerSaver={settings.powerSaver}
+                onChange={handleVolumeChange}
+                onToggleMute={handleToggleMasterMute}
+              />
             )}
-          </AnimatePresence>
-        </>
-      )}
-
-      {settings.edgeBrightnessHud && (
-        <>
-          <div className="edge-hud-trigger right" onMouseEnter={() => { setRightHudOpen(true); setMouseIgnore(false); }} onMouseLeave={() => { setRightHudOpen(false); setMouseIgnore(true); }} />
-          <AnimatePresence>
-            {rightHudOpen && (
-              <motion.div
-                className="edge-hud-pill right"
-                initial={{ opacity: 0, x: 16 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 16 }}
-                onMouseEnter={() => { setRightHudOpen(true); setMouseIgnore(false); }}
-                onMouseLeave={() => { setRightHudOpen(false); setMouseIgnore(true); }}
-              >
-                <Sun size={14} color="var(--notch-accent)" />
-                <div className="edge-slider-track">
-                  <div className="edge-slider-fill" style={{ height: `${live.brightness}%` }} />
-                  <input type="range" className="edge-slider-input" min={5} max={100} value={live.brightness} onChange={(e) => handleBrightnessChange(Number(e.target.value))} />
-                </div>
-                <span style={{ fontSize: 10.5, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{live.brightness}</span>
-              </motion.div>
+            {brOn && (
+              <EdgeHudControl
+                kind="brightness"
+                side={settings.brightnessHudSide}
+                value={live.brightness}
+                stackedSlot={stacked ? 'bottom' : 'single'}
+                powerSaver={settings.powerSaver}
+                onChange={handleBrightnessChange}
+              />
             )}
-          </AnimatePresence>
-        </>
-      )}
+          </>
+        );
+      })()}
 
       {isTucked && (
         <div className="notch-sensor-strip" onMouseEnter={handleEnter} onMouseLeave={handleLeave}>
@@ -1171,6 +1208,7 @@ export function App() {
       {!isElectron && settingsModalOpen && (
         <SettingsWindow
           settings={settings}
+          displays={displays}
           onUpdateSettings={updateSettings}
           onPetBuddy={handlePetBuddy}
           floating

@@ -24,7 +24,7 @@ contextBridge.exposeInMainWorld('novaElectron', {
   setAppMute: (pid, muted) => ipcRenderer.send('notch:set-app-mute', { pid, muted }),
   setAudioDevice: (id) => ipcRenderer.send('notch:set-audio-device', id),
   setMicMute: (muted) => ipcRenderer.send('notch:set-mic-mute', Boolean(muted)),
-  setBrightness: (value) => ipcRenderer.send('notch:set-brightness', value),
+  setBrightness: (value, displayId) => ipcRenderer.send('notch:set-brightness', { value, displayId }),
   setWifi: (enabled) => ipcRenderer.send('notch:set-wifi', Boolean(enabled)),
   setBluetooth: (enabled) => ipcRenderer.send('notch:set-bluetooth', Boolean(enabled)),
   mediaCommand: (action, opts) =>
@@ -41,6 +41,7 @@ contextBridge.exposeInMainWorld('novaElectron', {
   readSettings: () => ipcRenderer.invoke('notch:read-settings'),
   saveSettings: (settings) => ipcRenderer.invoke('notch:save-settings', settings),
   getSystemSnapshot: () => ipcRenderer.invoke('notch:system-snapshot'),
+  getDisplays: () => ipcRenderer.invoke('notch:get-displays'),
   readClipboardText: () => ipcRenderer.invoke('notch:read-clipboard'),
   writeClipboardText: (text) => ipcRenderer.invoke('notch:write-clipboard', text),
 
@@ -51,4 +52,5 @@ contextBridge.exposeInMainWorld('novaElectron', {
   onGlobalShortcut: (cb) => subscribe('notch:shortcut', cb),
   onClipboardChange: (cb) => subscribe('notch:clipboard-change', cb),
   onTrayModeChange: (cb) => subscribe('notch:tray-mode-change', cb),
+  onDisplaysUpdated: (cb) => subscribe('notch:displays-updated', cb),
 });
