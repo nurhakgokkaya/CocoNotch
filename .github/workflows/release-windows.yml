@@ -1,0 +1,92 @@
+name: Release Windows Portable
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build and upload assets for'
+        required: true
+        default: 'v1.0.0'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve tag
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "tag=${{ github.event.inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository at tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.meta.outputs.tag }}
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build and package Windows x64 portable
+        run: npm run package:win
+
+      - name: Build portable and source ZIP archives
+        run: |
+          python3 - <<'PY'
+          import os, zipfile
+
+          base = os.getcwd()
+          rel = os.path.join(base, 'release')
+          portable_dir = os.path.join(rel, 'CocoNotch-win32-x64')
+          portable_zip = os.path.join(rel, 'CocoNotch-Windows-x64-Portable.zip')
+
+          with zipfile.ZipFile(portable_zip, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+              for root, _, files in os.walk(portable_dir):
+                  for f in files:
+                      full = os.path.join(root, f)
+                      arc = os.path.relpath(full, rel)
+                      zf.write(full, arc)
+
+          source_zip = os.path.join(rel, 'CocoNotch-Source.zip')
+          exclude_dirs = {'node_modules', 'release', 'dist', '.git'}
+          with zipfile.ZipFile(source_zip, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+              for root, dirs, files in os.walk(base):
+                  dirs[:] = [d for d in dirs if d not in exclude_dirs]
+                  for f in files:
+                      if f.endswith('.log') or f in {'.DS_Store', 'Thumbs.db'}:
+                          continue
+                      full = os.path.join(root, f)
+                      arc = os.path.join('CocoNotch', os.path.relpath(full, base))
+                      zf.write(full, arc)
+
+          print('Portable MB:', round(os.path.getsize(portable_zip) / (1024 * 1024), 2))
+          print('Source KB:', round(os.path.getsize(source_zip) / 1024, 2))
+          PY
+
+      - name: Upload assets to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "CocoNotch $TAG" --generate-notes
+          fi
+          gh release upload "$TAG" \
+            release/CocoNotch-Windows-x64-Portable.zip \
+            release/CocoNotch-Source.zip \
+            --clobber
